@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lantern Turtle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Lantern Turtle</h1>
+    <p>Move the turtle with buttons or simple commands. Draw shapes. Everything stays in this browser.</p>
+  </header>
+
+  <div class="layout">
+    <div class="canvas-wrap">
+      <canvas id="board" width="640" height="480"></canvas>
+      <div class="status" id="status">Ready. Turtle is at the center facing up.</div>
+    </div>
+
+    <div class="panel">
+      <div class="controls">
+        <button id="fd">Forward</button>
+        <button id="bk">Back</button>
+        <button id="lt">Left</button>
+        <button id="rt">Right</button>
+        <button id="pen">Pen Down</button>
+        <button id="home">Home</button>
+        <button id="clear">Clear</button>
+        <button id="reset">Reset</button>
+      </div>
+
+      <label>
+        Steps
+        <input type="number" id="steps" value="50" min="1" max="300">
+      </label>
+      <label>
+        Angle (degrees)
+        <input type="number" id="angle" value="90" min="1" max="360">
+      </label>
+      <label>
+        Color
+        <input type="color" id="color" value="#0f766e">
+      </label>
+
+      <label>
+        Script
+        <textarea id="script" placeholder="fd 80
+rt 90
+fd 80
+rt 90
+fd 80
+rt 90
+fd 80"></textarea>
+      </label>
+      <button class="primary" id="run">Run script</button>
+
+      <div class="examples">
+        <button data-ex="square">Square</button>
+        <button data-ex="triangle">Triangle</button>
+        <button data-ex="star">Star</button>
+        <button data-ex="circle">Circle</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const scriptEl = document.getElementById('script');
+    const stepsEl = document.getElementById('steps');
+    const angleEl = document.getElementById('angle');
+    const colorEl = document.getElementById('color');
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const turtle = {
+      x: W / 2,
+      y: H / 2,
+      angle: -Math.PI / 2,
+      pen: true,
+      color: '#0f766e'
+    };
+
+    let drawing = false;
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function clearBoard() {
+      ctx.clearRect(0, 0, W, H);
+      drawTurtle();
+    }
+
+    function drawTurtle() {
+      const size = 10;
+      ctx.save();
+      ctx.translate(turtle.x, turtle.y);
+      ctx.rotate(turtle.angle);
+      ctx.fillStyle = turtle.pen ? turtle.color : '#a8a29e';
+      ctx.beginPath();
+      ctx.moveTo(size, 0);
+      ctx.lineTo(-size * 0.7, size * 0.6);
+      ctx.lineTo(-size * 0.7, -size * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function move(distance) {
+      const rad = turtle.angle;
+      const nx = turtle.x + Math.cos(rad) * distance;
+      const ny = turtle.y + Math.sin(rad) * distance;
+      if (turtle.pen) {
+        ctx.beginPath();
+        ctx.moveTo(turtle.x, turtle.y);
+        ctx.lineTo(nx, ny);
+        ctx.strokeStyle = turtle.color;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+      turtle.x = Math.max(0, Math.min(W, nx));
+      turtle.y = Math.max(0, Math.min(H, ny));
+    }
+
+    function turn(degrees) {
+      turtle.angle += degrees * Math.PI / 180;
+    }
+
+    function home() {
+      turtle.x = W / 2;
+      turtle.y = H / 2;
+      turtle.angle = -Math.PI / 2;
+    }
+
+    function redraw() {
+      // Keep existing lines; only redraw turtle on top
+      // For simplicity we redraw everything only on clear/home by storing commands if needed.
+      // Here we just overlay the turtle each time.
+      drawTurtle();
+    }
+
+    function updatePenButton() {
+      const btn = document.getElementById('pen');
+      btn.textContent = turtle.pen ? 'Pen Down' : 'Pen Up';
+    }
+
+    function runCommands(text) {
+      const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        const parts = line.split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const arg = parts[1];
+        if (cmd === 'fd' || cmd === 'forward') {
+          move(parseFloat(arg) || 0);
+        } else if (cmd === 'bk' || cmd === 'back') {
+          move(-(parseFloat(arg) || 0));
+        } else if (cmd === 'lt' || cmd === 'left') {
+          turn(-(parseFloat(arg) || 0));
+        } else if (cmd === 'rt' || cmd === 'right') {
+          turn(parseFloat(arg) || 0);
+        } else if (cmd === 'pu' || cmd === 'penup') {
+          turtle.pen = false;
+        } else if (cmd === 'pd' || cmd === 'pendown') {
+          turtle.pen = true;
+        } else if (cmd === 'color' && arg) {
+          turtle.color = arg;
+          colorEl.value = arg.startsWith('#') ? arg : '#0f766e';
+        } else if (cmd === 'home') {
+          home();
+        } else if (cmd === 'clear') {
+          clearBoard();
+        }
+      }
+      updatePenButton();
+      redraw();
+      setStatus('Script finished.');
+    }
+
+    // Button handlers
+    document.getElementById('fd').onclick = () => {
+      move(parseFloat(stepsEl.value) || 50);
+      redraw();
+    };
+    document.getElementById('bk').onclick = () => {
+      move(-(parseFloat(stepsEl.value) || 50));
+      redraw();
+    };
+    document.getElementById('lt').onclick = () => {
+      turn(-(parseFloat(angleEl.value) || 90));
+      redraw();
+    };
+    document.getElementById('rt').onclick = () => {
+      turn(parseFloat(angleEl.value) || 90);
+      redraw();
+    };
+    document.getElementById('pen').onclick = () => {
+      turtle.pen = !turtle.pen;
+      updatePenButton();
+      redraw();
+    };
+    document.getElementById('home').onclick = () => {
+      home();
+      redraw();
+      setStatus('Returned home.');
+    };
+    document.getElementById('clear').onclick = () => {
+      clearBoard();
+      setStatus('Canvas cleared.');
+    };
+    document.getElementById('reset').onclick = () => {
+      home();
+      turtle.pen = true;
+      turtle.color = '#0f766e';
+      colorEl.value = '#0f766e';
+      clearBoard();
+      updatePenButton();
+      setStatus('Reset.');
+    };
+    colorEl.oninput = () => {
+      turtle.color = colorEl.value;
+      redraw();
+    };
+
+    document.getElementById('run').onclick = () => {
+      const text = scriptEl.value;
+      localStorage.setItem('lantern-turtle-script', text);
+      runCommands(text);
+    };
+
+    // Examples
+    const examples = {
+      square: 'fd 100\nrt 90\nfd 100\nrt 90\nfd 100\nrt 90\nfd 100',
+      triangle: 'fd 100\nrt 120\nfd 100\nrt 120\nfd 100',
+      star: 'repeat 5 [fd 100 rt 144]',
+      circle: 'repeat 36 [fd 10 rt 10]'
+    };
+
+    // Simple repeat support in runCommands
+    function expandRepeats(text) {
+      return text.replace(/repeat\s+(\d+)\s*\[([^\]]+)\]/gi, (_, n, body) => {
+        return Array(parseInt(n, 10)).fill(body.trim()).join('\n');
+      });
+    }
+
+    const originalRun = runCommands;
+    runCommands = function(text) {
+      originalRun(expandRepeats(text));
+    };
+
+    document.querySelectorAll('[data-ex]').forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.dataset.ex;
+        scriptEl.value = examples[key];
+        runCommands(examples[key]);
+      };
+    });
+
+    // Load saved script
+    const saved = localStorage.getItem('lantern-turtle-script');
+    if (saved) scriptEl.value = saved;
+
+    // Initial draw
+    clearBoard();
+    updatePenButton();
+  </script>
+</body>
+</html>
